@@ -1,5 +1,5 @@
 import { openDB } from 'idb'
-import { DEFAULT_INGREDIENTS, DEFAULT_SETTINGS } from '../utils/constants'
+import { DEFAULT_INGREDIENTS, DEFAULT_SETTINGS, migrateSettings } from '../utils/constants'
 
 const DB_NAME = 'recipe-app'
 const DB_VERSION = 2
@@ -72,7 +72,14 @@ export async function saveIngredients(data) {
 export async function getSettings() {
   const db = await openDB(DB_NAME, DB_VERSION)
   const data = await db.get('settings', 'main')
-  return data || { id: 'main', ...DEFAULT_SETTINGS }
+  if (data) {
+    const migrated = migrateSettings(data)
+    if (migrated !== data) {
+      await db.put('settings', migrated)
+    }
+    return migrated
+  }
+  return { id: 'main', ...DEFAULT_SETTINGS }
 }
 
 export async function saveSettings(settings) {

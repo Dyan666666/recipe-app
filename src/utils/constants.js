@@ -53,8 +53,21 @@ export const DEFAULT_INGREDIENTS = {
 
 export const DEFAULT_SETTINGS = {
   people: 2,
-  taste: '清淡',
+  tasteLunch: '清淡',
+  tasteDinner: '清淡',
   childFriendly: false,
+  childrenCount: 1,
+}
+
+export function migrateSettings(data) {
+  if (!data || data.taste) {
+    data = { ...data }
+    data.tasteLunch = data.taste || '清淡'
+    data.tasteDinner = data.taste || '清淡'
+    delete data.taste
+    if (data.childrenCount === undefined) data.childrenCount = 1
+  }
+  return data
 }
 
 export const TASTE_OPTIONS = ['清淡', '微辣', '中辣', '重辣', '麻辣']

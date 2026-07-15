@@ -35,7 +35,7 @@ const tabs = [
 export default function App() {
   const [todayRecipe, setTodayRecipe] = useState(null)
   const [shareRecipe, setShareRecipe] = useState(null)
-  const [settings, setSettings] = useState({ people: 2, taste: '清淡', childFriendly: false })
+  const [settings, setSettings] = useState({ people: 2, tasteLunch: '清淡', tasteDinner: '清淡', childFriendly: false, childrenCount: 1 })
   const [activeSheet, setActiveSheet] = useState(null)
   const [detailMealType, setDetailMealType] = useState('lunch')
   const [activeTab, setActiveTab] = useState('home')

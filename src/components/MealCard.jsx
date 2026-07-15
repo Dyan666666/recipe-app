@@ -19,6 +19,15 @@ export default function MealCard({ mealType, mealData, onViewDetail }) {
           {mealData.dishes?.map((dish, i) => (
             <DishRow key={dish.name} dish={dish} index={i} />
           ))}
+          {mealData.childrenDishes?.map((dish, i) => (
+            <DishRow
+              key={dish.name}
+              dish={dish}
+              index={i}
+              icon="👶"
+              label="儿童"
+            />
+          ))}
         </div>
 
         {mealData.description && (
@@ -31,7 +40,7 @@ export default function MealCard({ mealType, mealData, onViewDetail }) {
   )
 }
 
-function DishRow({ dish, index }) {
+function DishRow({ dish, index, icon, label }) {
   const [imageUrl, setImageUrl] = useState(null)
 
   useEffect(() => {
@@ -59,7 +68,10 @@ function DishRow({ dish, index }) {
         )}
       </div>
       <div className="flex-1 min-w-0 py-2 pr-3">
-        <p className="text-base font-medium" style={{ color: 'var(--c-text)' }}>{dish.name}</p>
+        <div className="flex items-center gap-1.5">
+          {label && <span className="text-xs px-1.5 py-0.5 rounded" style={{ background: 'var(--c-primary-bg)', color: 'var(--c-accent)' }}>{icon}{label}</span>}
+          <p className="text-base font-medium truncate" style={{ color: 'var(--c-text)' }}>{dish.name}</p>
+        </div>
         <p className="text-sm mt-0.5 truncate" style={{ color: 'var(--c-text-light)' }}>
           {dish.ingredients?.map(i => i.name).join('、') || ' '}
         </p>

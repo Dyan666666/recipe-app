@@ -5,7 +5,36 @@ function getDishCount(people) {
   return { lunch: '5菜1汤', dinner: '4菜1汤' }
 }
 
-export function buildGeneratePrompt({ ingredients, yesterdayRecipe, people, taste, childFriendly, ingredientMode, favoritesPreference }) {
+function getChildrenDishCount(count) {
+  if (count <= 1) return '1道儿童菜'
+  if (count <= 2) return '1-2道儿童菜'
+  return '2-3道儿童菜'
+}
+
+function buildChildrenInstruction({ mealType, childrenCount, tasteForMeal }) {
+  if (!childrenCount) return ''
+  if (tasteForMeal === '清淡') return ''
+  const count = getChildrenDishCount(childrenCount)
+  return `
+【${mealType}儿童餐要求】
+- 因为大人口味是「${tasteForMeal}」，不适合儿童，需要为儿童单独准备餐食
+- 额外生成 ${count}，口味清淡温和、营养均衡、易消化
+- 儿童菜在 JSON 中的 dishes 之外，另用 childrenDishes 数组存放
+- 每个儿童菜也需要完整的 ingredients、steps、tips、imageKeyword`
+}
+
+const CHILDREN_DISHES_FMT = `
+          "childrenDishes": [
+            {
+              "name": "儿童菜名",
+              "imageKeyword": "英文图片搜索关键词",
+              "ingredients": [{"name": "食材名", "amount": "用量"}],
+              "steps": ["步骤1", "步骤2"],
+              "tips": "适合儿童的实用小贴士"
+            }
+          ]`
+
+export function buildGeneratePrompt({ ingredients, yesterdayRecipe, people, tasteLunch, tasteDinner, childFriendly, childrenCount, ingredientMode, favoritesPreference }) {
   const yesterdayText = yesterdayRecipe
     ? `昨天午餐: ${yesterdayRecipe.lunch?.dishes?.map(d => d.name).join('、')}\n昨天晚餐: ${yesterdayRecipe.dinner?.dishes?.map(d => d.name).join('、')}`
     : '无'
@@ -15,6 +44,8 @@ export function buildGeneratePrompt({ ingredients, yesterdayRecipe, people, tast
     : ''
 
   const count = getDishCount(people)
+  const lunchChildren = buildChildrenInstruction({ mealType: '午餐', childrenCount: childFriendly ? childrenCount : 0, tasteForMeal: tasteLunch })
+  const dinnerChildren = buildChildrenInstruction({ mealType: '晚餐', childrenCount: childFriendly ? childrenCount : 0, tasteForMeal: tasteDinner })
 
   let ingredientText
   if (ingredients.length > 0 && ingredientMode === 'strict') {
@@ -31,20 +62,23 @@ ${ingredientText}
 ${favoritesPreference || ''}
 【昨天食谱】${yesterdayText}
 【人数】${people}人
-【口味偏好】${taste}
+【午餐口味】${tasteLunch}
+【晚餐口味】${tasteDinner}
 ${childRule}
 
 【核心要求 - 请严格遵守】
 1. 🚫 不要胡乱搭配：所有菜品必须是中国家庭常见的家常菜，不能是奇怪或创新的组合
 2. 🚫 不要不切实际：食材必须是菜市场/超市容易买到的常见食材，做法要简单可行
 3. ✅ 荤素搭配合理：每顿饭要有荤有素，营养均衡
-4. ✅ 口味符合设定：如果设定${taste}，所有菜都要符合这个辣度
+4. ✅ 口味符合设定：午餐所有菜符合「${tasteLunch}」，晚餐所有菜符合「${tasteDinner}」
 5. ✅ 与昨天不重复：今天的菜品不能和昨天重复（包括不同做法的同名菜也算重复）
 6. 午餐${count.lunch}，晚餐${count.dinner}
 7. 食材用量用量化单位描述（克/勺/个/根），用量要合理
 8. 做法步骤控制在3-5步，简洁清晰，普通人能照着做
 9. 每道菜给出一个实用的小贴士
 10. 每道菜必须提供一个 imageKeyword 字段，用英文关键词准确描述这道菜完成后的样子，用于图片搜索
+${lunchChildren}
+${dinnerChildren}
 
 按以下 JSON 格式返回（不要加 markdown 代码块标记，只返回纯 JSON）：
 {
@@ -58,7 +92,7 @@ ${childRule}
         "steps": ["步骤1", "步骤2", "步骤3"],
         "tips": "实用小贴士"
       }
-    ]
+    ]${lunchChildren ? ',' + CHILDREN_DISHES_FMT : ''}
   },
   "dinner": {
     "description": "晚餐整体描述，一两句话",
@@ -70,7 +104,7 @@ ${childRule}
         "steps": ["步骤1", "步骤2", "步骤3"],
         "tips": "实用小贴士"
       }
-    ]
+    ]${dinnerChildren ? ',' + CHILDREN_DISHES_FMT : ''}
   }
 }`
 }
@@ -100,7 +134,7 @@ ${childRule}
 }`
 }
 
-export function buildAdjustPrompt({ originalRecipe, feedback, ingredients, taste, childFriendly }) {
+export function buildAdjustPrompt({ originalRecipe, feedback, ingredients, tasteLunch, tasteDinner, childFriendly, childrenCount }) {
   const childRule = childFriendly
     ? '需要适合儿童食用：避免辛辣、少刺骨、口味温和。'
     : ''
@@ -111,6 +145,8 @@ export function buildAdjustPrompt({ originalRecipe, feedback, ingredients, taste
 
   const people = originalRecipe?.settings?.people || originalRecipe?.people || 2
   const count = getDishCount(people)
+  const lunchChildren = buildChildrenInstruction({ mealType: '午餐', childrenCount: childFriendly ? childrenCount : 0, tasteForMeal: tasteLunch })
+  const dinnerChildren = buildChildrenInstruction({ mealType: '晚餐', childrenCount: childFriendly ? childrenCount : 0, tasteForMeal: tasteDinner })
 
   return `根据以下反馈意见，对现有食谱进行调整优化。
 
@@ -119,7 +155,8 @@ export function buildAdjustPrompt({ originalRecipe, feedback, ingredients, taste
 晚餐: ${originalRecipe.dinner?.dishes?.map(d => d.name).join('、')}
 ${ingredientText}
 【人数】${people}人
-【口味】${taste}
+【午餐口味】${tasteLunch}
+【晚餐口味】${tasteDinner}
 ${childRule}
 
 要求：
@@ -128,6 +165,8 @@ ${childRule}
 3. 午餐${count.lunch}，晚餐${count.dinner}
 4. 食材用量用量化单位描述（克/勺/个/根）
 5. 每道菜给出 imageKeyword 字段
+${lunchChildren}
+${dinnerChildren}
 
 按以下 JSON 格式返回（不要 markdown 代码块标记，只返回纯 JSON）：
 {
@@ -141,7 +180,7 @@ ${childRule}
         "steps": ["步骤1", "步骤2", "步骤3"],
         "tips": "小贴士"
       }
-    ]
+    ]${lunchChildren ? ',' + CHILDREN_DISHES_FMT : ''}
   },
   "dinner": {
     "description": "晚餐整体描述",
@@ -153,7 +192,7 @@ ${childRule}
         "steps": ["步骤1", "步骤2", "步骤3"],
         "tips": "小贴士"
       }
-    ]
+    ]${dinnerChildren ? ',' + CHILDREN_DISHES_FMT : ''}
   }
 }`
 }

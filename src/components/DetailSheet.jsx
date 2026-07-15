@@ -5,6 +5,14 @@ import { callDeepSeek, parseRecipeResponse } from '../api/deepseek'
 import { buildSwapPrompt, buildAdjustPrompt } from '../utils/prompts'
 import { saveRecipe, addFavorite, removeFavorite, isFavorited } from '../db'
 
+function getMealTaste(settings, mealType) {
+  if (!settings) return '清淡'
+  if (settings.tasteLunch) {
+    return mealType === 'lunch' ? settings.tasteLunch : settings.tasteDinner || '清淡'
+  }
+  return settings.taste || '清淡'
+}
+
 export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecipeUpdated, readOnly }) {
   const [swapping, setSwapping] = useState(null)
   const [adjusting, setAdjusting] = useState(false)
@@ -17,7 +25,7 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
     if (!recipe || !mealType || !recipe[mealType]) return
     const mealData = recipe[mealType]
     const ids = {}
-    for (const d of mealData.dishes || []) {
+    for (const d of [...(mealData.dishes || []), ...(mealData.childrenDishes || [])]) {
       ids[d.name] = await isFavorited(buildFavId(d.name))
     }
     setFavIds(ids)
@@ -29,6 +37,8 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
 
   const mealData = recipe[mealType]
   const isLunch = mealType === 'lunch'
+  const taste = getMealTaste(recipe.settings, mealType)
+  const hasChildren = mealData.childrenDishes?.length > 0
 
   const handleToggleFavorite = async (dishName) => {
     const id = buildFavId(dishName)
@@ -36,14 +46,16 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
       await removeFavorite(id)
       setFavIds(prev => ({ ...prev, [dishName]: false }))
     } else {
-      const dish = mealData.dishes.find(d => d.name === dishName)
-      await addFavorite({
-        id,
-        date: recipe.date || new Date().toISOString().split('T')[0],
-        mealType,
-        dish,
-      })
-      setFavIds(prev => ({ ...prev, [dishName]: true }))
+      const dish = [...(mealData.dishes || []), ...(mealData.childrenDishes || [])].find(d => d.name === dishName)
+      if (dish) {
+        await addFavorite({
+          id,
+          date: recipe.date || new Date().toISOString().split('T')[0],
+          mealType,
+          dish,
+        })
+        setFavIds(prev => ({ ...prev, [dishName]: true }))
+      }
     }
   }
 
@@ -54,15 +66,19 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
         dishName,
         mealType: isLunch ? '午餐' : '晚餐',
         ingredients: recipe.ingredients || [],
-        taste: recipe.settings?.taste || '清淡',
+        taste,
         childFriendly: recipe.settings?.childFriendly || false,
       }))
       const newDish = await parseRecipeResponse(response)
       const updated = { ...recipe }
       updated[mealType] = { ...updated[mealType] }
-      updated[mealType].dishes = updated[mealType].dishes.map(d =>
-        d.name === dishName ? newDish : d
-      )
+      for (const key of ['dishes', 'childrenDishes']) {
+        if (updated[mealType][key]) {
+          updated[mealType][key] = updated[mealType][key].map(d =>
+            d.name === dishName ? newDish : d
+          )
+        }
+      }
       const today = new Date().toISOString().split('T')[0]
       await saveRecipe(today, updated)
       onRecipeUpdated(updated)
@@ -77,12 +93,15 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
     if (!feedback.trim()) return
     setAdjusting(true)
     try {
+      const s = recipe.settings || {}
       const response = await callDeepSeek(buildAdjustPrompt({
         originalRecipe: recipe,
         feedback: feedback.trim(),
         ingredients: recipe.ingredients || [],
-        taste: recipe.settings?.taste || '清淡',
-        childFriendly: recipe.settings?.childFriendly || false,
+        tasteLunch: s.tasteLunch || s.taste || '清淡',
+        tasteDinner: s.tasteDinner || s.taste || '清淡',
+        childFriendly: s.childFriendly || false,
+        childrenCount: s.childrenCount || 1,
       }))
       const newRecipe = await parseRecipeResponse(response)
       if (!newRecipe.lunch?.dishes?.length && !newRecipe.dinner?.dishes?.length) {
@@ -108,10 +127,9 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
           </div>
         )}
 
-        {/* Dish list with clear boundaries */}
+        {/* 成人菜品 */}
         {mealData.dishes?.map((dish, i) => (
           <div key={dish.name}>
-            {/* Dish card */}
             <DishCard
               dish={dish}
               isFavorited={favIds[dish.name]}
@@ -119,7 +137,6 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
               hideActions={readOnly}
             />
 
-            {/* Swap button */}
             {!readOnly && (
               <button
                 onClick={() => handleSwap(dish.name)}
@@ -135,12 +152,32 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
               </button>
             )}
 
-            {/* Separator between dishes */}
             {i < mealData.dishes.length - 1 && (
               <div className="my-1" style={{ borderTop: '1px solid var(--c-border)' }} />
             )}
           </div>
         ))}
+
+        {/* 儿童菜品 */}
+        {hasChildren && (
+          <div className="pt-3" style={{ borderTop: '2px solid var(--c-accent)' }}>
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-base">👶</span>
+              <span className="text-sm font-semibold" style={{ color: 'var(--c-accent)' }}>儿童餐</span>
+              <div className="flex-1" style={{ height: 1, background: 'var(--c-border)' }} />
+            </div>
+            {mealData.childrenDishes?.map((dish, i) => (
+              <div key={dish.name} className={i > 0 ? 'mt-4' : ''}>
+                <DishCard
+                  dish={dish}
+                  isFavorited={favIds[dish.name]}
+                  onToggleFavorite={() => handleToggleFavorite(dish.name)}
+                  hideActions={readOnly}
+                />
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Adjust section */}
         {!readOnly && (
