@@ -1,19 +1,51 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import BottomSheet from './BottomSheet'
 import DishCard from './DishCard'
 import { callDeepSeek, parseRecipeResponse } from '../api/deepseek'
 import { buildSwapPrompt, buildAdjustPrompt } from '../utils/prompts'
-import { saveRecipe } from '../db'
+import { saveRecipe, addFavorite, removeFavorite, isFavorited } from '../db'
 
-export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecipeUpdated }) {
-  const [swapping, setSwapping] = useState(null) // dish name being swapped
+export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecipeUpdated, readOnly }) {
+  const [swapping, setSwapping] = useState(null)
   const [adjusting, setAdjusting] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [favIds, setFavIds] = useState({})
+
+  const buildFavId = (dishName) => `${recipe?.date || new Date().toISOString().split('T')[0]}-${mealType}-${dishName}`
+
+  const checkFavorites = async () => {
+    if (!recipe || !mealType || !recipe[mealType]) return
+    const mealData = recipe[mealType]
+    const ids = {}
+    for (const d of mealData.dishes || []) {
+      ids[d.name] = await isFavorited(buildFavId(d.name))
+    }
+    setFavIds(ids)
+  }
+
+  useEffect(() => { if (isOpen) checkFavorites() }, [isOpen])
 
   if (!isOpen || !recipe || !recipe[mealType]) return null
 
   const mealData = recipe[mealType]
   const isLunch = mealType === 'lunch'
+
+  const handleToggleFavorite = async (dishName) => {
+    const id = buildFavId(dishName)
+    if (favIds[dishName]) {
+      await removeFavorite(id)
+      setFavIds(prev => ({ ...prev, [dishName]: false }))
+    } else {
+      const dish = mealData.dishes.find(d => d.name === dishName)
+      await addFavorite({
+        id,
+        date: recipe.date || new Date().toISOString().split('T')[0],
+        mealType,
+        dish,
+      })
+      setFavIds(prev => ({ ...prev, [dishName]: true }))
+    }
+  }
 
   const handleSwap = async (dishName) => {
     setSwapping(dishName)
@@ -53,8 +85,11 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
         childFriendly: recipe.settings?.childFriendly || false,
       }))
       const newRecipe = await parseRecipeResponse(response)
+      if (!newRecipe.lunch?.dishes?.length && !newRecipe.dinner?.dishes?.length) {
+        throw new Error('AI 返回数据不完整')
+      }
       const today = new Date().toISOString().split('T')[0]
-      const fullRecipe = { ...recipe, lunch: newRecipe.lunch, dinner: newRecipe.dinner }
+      const fullRecipe = { ...recipe, lunch: newRecipe.lunch || recipe.lunch, dinner: newRecipe.dinner || recipe.dinner }
       await saveRecipe(today, fullRecipe)
       onRecipeUpdated(fullRecipe)
     } catch (e) {
@@ -65,46 +100,73 @@ export default function DetailSheet({ isOpen, onClose, mealType, recipe, onRecip
   }
 
   return (
-    <BottomSheet
-      isOpen={isOpen}
-      onClose={onClose}
-      title={isLunch ? '午餐详情' : '晚餐详情'}
-    >
-      <div className="space-y-4">
+    <BottomSheet isOpen={isOpen} onClose={onClose} title={isLunch ? '🥗 午餐' : '🌙 晚餐'}>
+      <div className="space-y-5">
         {mealData.description && (
-          <p className="text-sm text-gray-500">{mealData.description}</p>
+          <div className="text-sm px-4 py-3 rounded-xl" style={{ background: 'var(--c-primary-bg)', color: 'var(--c-primary-dark)' }}>
+            {mealData.description}
+          </div>
         )}
 
-        {mealData.dishes?.map(dish => (
-          <div key={dish.name} className="relative">
-            <DishCard dish={dish} />
-            <button
-              onClick={() => handleSwap(dish.name)}
-              disabled={swapping === dish.name}
-              className="mt-1 w-full text-xs text-gray-400 border border-dashed border-gray-200 py-1.5 rounded-lg active:bg-gray-50 disabled:opacity-50"
-            >
-              {swapping === dish.name ? '替换中...' : '🔄 换一换'}
-            </button>
+        {/* Dish list with clear boundaries */}
+        {mealData.dishes?.map((dish, i) => (
+          <div key={dish.name}>
+            {/* Dish card */}
+            <DishCard
+              dish={dish}
+              isFavorited={favIds[dish.name]}
+              onToggleFavorite={() => handleToggleFavorite(dish.name)}
+              hideActions={readOnly}
+            />
+
+            {/* Swap button */}
+            {!readOnly && (
+              <button
+                onClick={() => handleSwap(dish.name)}
+                disabled={swapping === dish.name}
+                className="w-full mt-2.5 text-sm font-medium py-3 rounded-2xl transition-all active:scale-[0.98] disabled:opacity-50"
+                style={{
+                  color: 'var(--c-primary-dark)',
+                  border: '1.5px dashed var(--c-primary-light)',
+                  background: 'var(--c-primary-bg)',
+                }}
+              >
+                {swapping === dish.name ? '🔄 替换中...' : '🔄 换一道菜'}
+              </button>
+            )}
+
+            {/* Separator between dishes */}
+            {i < mealData.dishes.length - 1 && (
+              <div className="my-1" style={{ borderTop: '1px solid var(--c-border)' }} />
+            )}
           </div>
         ))}
 
-        {/* Adjust feedback */}
-        <div className="border-t pt-4 mt-2">
-          <h4 className="text-sm font-medium text-gray-700 mb-2">不满意？输入调整意见</h4>
-          <textarea
-            value={feedback}
-            onChange={e => setFeedback(e.target.value)}
-            placeholder="例如：少辣、多加一个素菜、不要油炸..."
-            className="w-full border border-gray-200 rounded-lg p-2.5 text-sm resize-none h-20 focus:outline-none focus:border-orange-300"
-          />
-          <button
-            onClick={handleAdjust}
-            disabled={adjusting || !feedback.trim()}
-            className="w-full mt-2 bg-gray-800 text-white text-sm font-medium py-2.5 rounded-xl active:bg-gray-700 disabled:opacity-50 transition-colors"
-          >
-            {adjusting ? '重新生成中...' : '重新生成食谱'}
-          </button>
-        </div>
+        {/* Adjust section */}
+        {!readOnly && (
+          <div className="pt-4" style={{ borderTop: '2px solid var(--c-border)' }}>
+            <h4 className="text-sm font-medium mb-2" style={{ color: 'var(--c-text-secondary)' }}>不满意？输入调整意见，重新生成</h4>
+            <textarea
+              value={feedback}
+              onChange={e => setFeedback(e.target.value)}
+              placeholder="例如：少辣、多加一个素菜、不要油炸..."
+              className="w-full rounded-xl p-3 text-sm resize-none h-24 outline-none transition-all"
+              style={{
+                border: '1px solid var(--c-border)',
+                color: 'var(--c-text)',
+                background: 'var(--c-surface)',
+              }}
+            />
+            <button
+              onClick={handleAdjust}
+              disabled={adjusting || !feedback.trim()}
+              className="w-full mt-2.5 text-base font-medium py-3.5 rounded-2xl transition-all active:scale-[0.98] disabled:opacity-50"
+              style={{ background: 'var(--c-accent)', color: '#fff' }}
+            >
+              {adjusting ? '🔄 重新生成中...' : '🔄 重新生成食谱'}
+            </button>
+          </div>
+        )}
       </div>
     </BottomSheet>
   )

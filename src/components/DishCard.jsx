@@ -1,80 +1,118 @@
 import { useState, useEffect } from 'react'
 import { searchFoodImage } from '../api/unsplash'
 
-export default function DishCard({ dish }) {
+export default function DishCard({ dish, isFavorited, onToggleFavorite, hideActions }) {
   const [imageUrl, setImageUrl] = useState(null)
   const [loadingImage, setLoadingImage] = useState(true)
+  const [heartAnim, setHeartAnim] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     setLoadingImage(true)
-    searchFoodImage(dish.name).then(url => {
-      if (!cancelled) {
-        setImageUrl(url)
-        setLoadingImage(false)
-      }
+    const keyword = dish.imageKeyword || dish.name
+    searchFoodImage(keyword).then(url => {
+      if (!cancelled) { setImageUrl(url); setLoadingImage(false) }
     })
     return () => { cancelled = true }
-  }, [dish.name])
+  }, [dish.name, dish.imageKeyword])
 
   const handleSwapImage = async () => {
     setLoadingImage(true)
-    const url = await searchFoodImage(dish.name)
+    const keyword = dish.imageKeyword || dish.name
+    const url = await searchFoodImage(keyword)
     setImageUrl(url)
     setLoadingImage(false)
   }
 
+  const handleFavorite = () => {
+    setHeartAnim(true)
+    setTimeout(() => setHeartAnim(false), 400)
+    onToggleFavorite?.()
+  }
+
   return (
-    <div className="border border-gray-100 rounded-xl overflow-hidden">
+    <div
+      className="rounded-2xl overflow-hidden animate-fade-in"
+      style={{ background: 'var(--c-surface)', boxShadow: '0 2px 12px var(--c-shadow)' }}
+    >
       {/* Image */}
-      <div className="h-40 bg-gray-100 flex items-center justify-center relative">
+      <div className="h-48 flex items-center justify-center relative" style={{ background: 'var(--c-bg)' }}>
         {loadingImage ? (
-          <span className="text-gray-300 text-sm">加载图片...</span>
+          <span className="text-sm" style={{ color: 'var(--c-text-light)' }}>加载图片...</span>
         ) : imageUrl ? (
           <img src={imageUrl} alt={dish.name} className="w-full h-full object-cover" />
         ) : (
-          <span className="text-gray-300 text-3xl">🍽</span>
+          <span className="text-4xl opacity-40">🍽</span>
         )}
-        <button
-          onClick={handleSwapImage}
-          className="absolute bottom-2 right-2 text-xs bg-white/80 px-2 py-1 rounded-full shadow"
-        >
-          换一张
-        </button>
+        {!hideActions && (
+          <div className="absolute bottom-3 right-3 flex gap-1.5">
+            <button
+              onClick={handleSwapImage}
+              className="text-sm px-3 py-2 rounded-full transition-all active:scale-90"
+              style={{ background: 'rgba(255,255,255,0.9)', color: 'var(--c-text-secondary)', border: '1px solid var(--c-border)' }}
+            >
+              🔄 换一张
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Content */}
-      <div className="p-3 space-y-2">
-        <h4 className="font-semibold text-gray-800">{dish.name}</h4>
+      <div className="p-4 space-y-4">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-2">
+          <h4 className="font-semibold text-base" style={{ color: 'var(--c-text)' }}>{dish.name}</h4>
+          <button
+            onClick={handleFavorite}
+            className={`shrink-0 text-xl transition-all active:scale-90 ${heartAnim ? 'animate-heart' : ''}`}
+          >
+            <span style={{ color: isFavorited ? 'var(--c-heart)' : 'var(--c-text-light)' }}>
+              {isFavorited ? '❤️' : '🤍'}
+            </span>
+          </button>
+        </div>
 
-        {/* Ingredients */}
+        {/* Section: Ingredients */}
         <div>
-          <span className="text-xs text-gray-500 font-medium">食材：</span>
-          <div className="flex flex-wrap gap-1 mt-0.5">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-sm font-medium" style={{ color: 'var(--c-text-secondary)' }}>📝 食材</span>
+            <div className="flex-1" style={{ height: 1, background: 'var(--c-border)' }} />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
             {dish.ingredients?.map(ing => (
-              <span key={ing.name} className="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
+              <span
+                key={ing.name}
+                className="text-sm px-3 py-1 rounded-lg"
+                style={{ background: 'var(--c-bg)', color: 'var(--c-text-secondary)' }}
+              >
                 {ing.name} {ing.amount}
               </span>
             ))}
           </div>
         </div>
 
-        {/* Steps */}
+        {/* Section: Steps */}
         <div>
-          <span className="text-xs text-gray-500 font-medium">做法：</span>
-          <ol className="mt-0.5 space-y-1">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-sm font-medium" style={{ color: 'var(--c-text-secondary)' }}>👩‍🍳 做法</span>
+            <div className="flex-1" style={{ height: 1, background: 'var(--c-border)' }} />
+          </div>
+          <ol className="space-y-2">
             {dish.steps?.map((step, i) => (
-              <li key={i} className="text-xs text-gray-600 flex gap-1">
-                <span className="text-orange-500 shrink-0">{i + 1}.</span>
-                <span>{step}</span>
+              <li key={i} className="text-sm flex gap-2" style={{ color: 'var(--c-text)' }}>
+                <span className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium"
+                  style={{ background: 'var(--c-primary-bg)', color: 'var(--c-primary-dark)' }}>
+                  {i + 1}
+                </span>
+                <span className="pt-0.5">{step}</span>
               </li>
             ))}
           </ol>
         </div>
 
-        {/* Tips */}
+        {/* Section: Tips */}
         {dish.tips && (
-          <div className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded italic">
+          <div className="text-sm px-4 py-3 rounded-xl italic" style={{ background: 'var(--c-primary-bg)', color: 'var(--c-accent)' }}>
             💡 {dish.tips}
           </div>
         )}

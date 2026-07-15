@@ -2,11 +2,11 @@ import { openDB } from 'idb'
 import { DEFAULT_INGREDIENTS, DEFAULT_SETTINGS } from '../utils/constants'
 
 const DB_NAME = 'recipe-app'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 export async function initDB() {
   const db = await openDB(DB_NAME, DB_VERSION, {
-    upgrade(db) {
+    upgrade(db, oldVersion) {
       if (!db.objectStoreNames.contains('recipes')) {
         db.createObjectStore('recipes', { keyPath: 'date' })
       }
@@ -15,6 +15,9 @@ export async function initDB() {
       }
       if (!db.objectStoreNames.contains('settings')) {
         db.createObjectStore('settings', { keyPath: 'id' })
+      }
+      if (oldVersion < 2 && !db.objectStoreNames.contains('favorites')) {
+        db.createObjectStore('favorites', { keyPath: 'id' })
       }
     },
   })
@@ -80,4 +83,27 @@ export async function saveSettings(settings) {
 export async function getRecipe(date) {
   const db = await openDB(DB_NAME, DB_VERSION)
   return db.get('recipes', date)
+}
+
+// Favorites
+export async function addFavorite(fav) {
+  const db = await openDB(DB_NAME, DB_VERSION)
+  await db.put('favorites', { ...fav, createdAt: Date.now() })
+}
+
+export async function removeFavorite(id) {
+  const db = await openDB(DB_NAME, DB_VERSION)
+  await db.delete('favorites', id)
+}
+
+export async function getFavorites() {
+  const db = await openDB(DB_NAME, DB_VERSION)
+  const all = await db.getAll('favorites')
+  return all.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function isFavorited(id) {
+  const db = await openDB(DB_NAME, DB_VERSION)
+  const data = await db.get('favorites', id)
+  return !!data
 }

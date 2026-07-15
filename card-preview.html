@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>食谱卡片设计预览</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f3f4f6;
+    padding: 40px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+  .title { font-size: 18px; color: #374151; margin-bottom: 8px; }
+  .grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    max-width: 460px;
+  }
+  .card {
+    width: 200px;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    transition: transform 0.2s;
+  }
+  .card:hover { transform: translateY(-4px); }
+  .card-header {
+    height: 140px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 16px;
+    position: relative;
+  }
+  .card-header .emoji-bg {
+    font-size: 56px;
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    opacity: 0.3;
+  }
+  .card-header .dish-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    position: relative;
+    z-index: 1;
+  }
+  .card-header .dish-type {
+    font-size: 11px;
+    color: rgba(255,255,255,0.8);
+    position: relative;
+    z-index: 1;
+    margin-top: 2px;
+  }
+  .card-body {
+    padding: 12px 14px 14px;
+    background: #fff;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    color: #fff;
+  }
+
+  /* 卡片配色方案 */
+  .type-stir-fry { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+  .type-stew { background: linear-gradient(135deg, #d35400, #a04000); }
+  .type-soup { background: linear-gradient(135deg, #5dade2, #2e86c1); }
+  .type-steam { background: linear-gradient(135deg, #82e0aa, #27ae60); }
+  .type-fry-pan { background: linear-gradient(135deg, #f39c12, #d68910); }
+  .type-cold { background: linear-gradient(135deg, #af7ac5, #7d3c98); }
+  .type-bake { background: linear-gradient(135deg, #e59866, #ca6f1e); }
+  .type-rice { background: linear-gradient(135deg, #85929e, #5d6d7e); }
+
+  .tag-stir-fry { background: #e74c3c; }
+  .tag-stew { background: #d35400; }
+  .tag-soup { background: #2e86c1; }
+  .tag-steam { background: #27ae60; }
+  .tag-fry-pan { background: #d68910; }
+  .tag-cold { background: #7d3c98; }
+  .tag-bake { background: #ca6f1e; }
+  .tag-rice { background: #5d6d7e; }
+</style>
+</head>
+<body>
+  <div class="title">🥘 卡片设计预览 — 渐变背景 + 无图片方案</div>
+  <div class="grid">
+    <div class="card">
+      <div class="card-header type-stew">
+        <div class="emoji-bg">🍗</div>
+        <div class="dish-name">红烧鸡腿</div>
+        <div class="dish-type">红烧类 · Braised</div>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <span class="tag tag-stew">鸡腿</span>
+          <span class="tag tag-stew">土豆</span>
+          <span class="tag tag-stew">青椒</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header type-stir-fry">
+        <div class="emoji-bg">🍅</div>
+        <div class="dish-name">番茄炒蛋</div>
+        <div class="dish-type">炒菜类 · Stir-fry</div>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <span class="tag tag-stir-fry">番茄</span>
+          <span class="tag tag-stir-fry">鸡蛋</span>
+          <span class="tag tag-stir-fry">葱</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header type-soup">
+        <div class="emoji-bg">🥣</div>
+        <div class="dish-name">番茄蛋花汤</div>
+        <div class="dish-type">汤类 · Soup</div>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <span class="tag tag-soup">番茄</span>
+          <span class="tag tag-soup">鸡蛋</span>
+          <span class="tag tag-soup">葱花</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header type-steam">
+        <div class="emoji-bg">🥟</div>
+        <div class="dish-name">清蒸鲈鱼</div>
+        <div class="dish-type">蒸菜类 · Steam</div>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <span class="tag tag-steam">鲈鱼</span>
+          <span class="tag tag-steam">姜丝</span>
+          <span class="tag tag-steam">葱</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header type-fry-pan">
+        <div class="emoji-bg">🥩</div>
+        <div class="dish-name">香煎牛排</div>
+        <div class="dish-type">煎炸类 · Pan-fry</div>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <span class="tag tag-fry-pan">牛排</span>
+          <span class="tag tag-fry-pan">黄油</span>
+          <span class="tag tag-fry-pan">迷迭香</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header type-cold">
+        <div class="emoji-bg">🥒</div>
+        <div class="dish-name">凉拌黄瓜</div>
+        <div class="dish-type">凉菜类 · Cold</div>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <span class="tag tag-cold">黄瓜</span>
+          <span class="tag tag-cold">蒜末</span>
+          <span class="tag tag-cold">醋</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="title" style="margin-top: 12px;">← 和之前的 Unsplash 图片卡对比 ↓</div>
+
+  <div style="max-width: 460px; width: 100%;">
+    <div class="card" style="width: 100%;">
+      <div class="card-header" style="background: linear-gradient(135deg, #e74c3c, #c0392b); height: 160px; justify-content: center; align-items: center;">
+        <div style="font-size: 64px; opacity: 0.9;">🍗</div>
+        <div class="dish-name" style="text-align: center;">红烧鸡腿</div>
+      </div>
+      <div class="card-body">
+        <div class="tags">
+          <span class="tag tag-stew">鸡腿</span>
+          <span class="tag tag-stew">土豆</span>
+          <span class="tag tag-stew">青椒</span>
+          <span class="tag tag-stew">酱油</span>
+          <span class="tag tag-stew">冰糖</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="max-width: 460px; width: 100%; background: #fff; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); padding: 20px;">
+    <h3 style="font-size: 15px; color: #374151; margin-bottom: 12px;">实现方案</h3>
+    <ol style="font-size: 13px; color: #6b7280; line-height: 1.8; padding-left: 20px;">
+      <li>DeepSeek 返回每道菜时增加 <code style="background: #f3f4f6; padding: 0 4px; border-radius: 4px;">dishType</code> 字段（stir-fry / stew / soup / steam 等）</li>
+      <li>每种类型固定对应一个渐变配色 + emoji 图标</li>
+      <li>卡片完全无图片加载，零成本、零延迟</li>
+      <li>比随机展示不匹配的 Unsplash 图片体验更好</li>
+    </ol>
+  </div>
+</body>
+</html>

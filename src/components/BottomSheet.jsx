@@ -1,8 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 
 export default function BottomSheet({ isOpen, onClose, title, children }) {
-  const sheetRef = useRef(null)
-
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden'
@@ -16,41 +14,20 @@ export default function BottomSheet({ isOpen, onClose, title, children }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end">
-      {/* Backdrop */}
+      <div className="absolute inset-0 bg-black/30 transition-opacity" onClick={onClose} />
       <div
-        className="absolute inset-0 bg-black/40 transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Sheet */}
-      <div
-        ref={sheetRef}
-        className="relative bg-white rounded-t-2xl w-full max-h-[85vh] flex flex-col animate-slide-up"
-        style={{ maxWidth: '430px', margin: '0 auto' }}
+        className="relative bg-white w-full max-h-[88vh] flex flex-col animate-slide-up"
+        style={{ maxWidth: '430px', margin: '0 auto', borderRadius: '20px 20px 0 0' }}
       >
-        {/* Handle bar */}
-        <div className="flex items-center justify-between px-4 pt-3 pb-2 border-b shrink-0">
-          <div className="flex-1" />
-          <div className="w-8 h-1 bg-gray-300 rounded-full mx-auto absolute left-1/2 -translate-x-1/2 top-2" />
-          <h2 className="text-lg font-semibold text-center flex-1">{title}</h2>
-          <button onClick={onClose} className="flex-1 text-right text-gray-400 text-xl leading-none">✕</button>
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 shrink-0" style={{ minHeight: '52px' }}>
+          <div className="w-9 h-1 rounded-full absolute left-1/2 -translate-x-1/2 top-2" style={{ background: 'var(--c-border)' }} />
+          <h2 className="text-base font-semibold flex-1 text-center" style={{ color: 'var(--c-text)' }}>{title}</h2>
+          <button onClick={onClose} className="text-xl leading-none p-2 -mr-2" style={{ color: 'var(--c-text-light)' }}>✕</button>
         </div>
-
-        {/* Content */}
-        <div className="overflow-y-auto p-4 flex-1">
+        <div className="overflow-y-auto px-5 pb-6 flex-1">
           {children}
         </div>
       </div>
-
-      <style>{`
-        @keyframes slideUp {
-          from { transform: translateY(100%); }
-          to { transform: translateY(0); }
-        }
-        .animate-slide-up {
-          animation: slideUp 0.3s ease-out;
-        }
-      `}</style>
     </div>
   )
 }
